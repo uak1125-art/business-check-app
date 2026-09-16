@@ -587,7 +587,7 @@ if ('serviceWorker' in navigator) {
     var html = '<!DOCTYPE html><html><head><meta charset="UTF-8">'
       + '<title>業務記録・点呼記録簿</title>'
       + '<style>'
-      + '@page { size: landscape; margin: 0; }'
+      + '@page { size: A4 landscape; margin: 6mm; }'
       + '@media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; margin: 0; } }'
       + 'body { font-family: "Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; font-size: 5.5pt; margin: 0; }'
       + 'h1 { font-size: 11pt; text-align: center; margin: 1px 0; }'
