@@ -13,13 +13,18 @@ if ('serviceWorker' in navigator) {
   const SETTINGS_KEY = 'mkt-check-settings';
   const GAS_URL = 'https://script.google.com/macros/s/AKfycbzcj4L17kL61TuzqWZzN89O8vt7syLVTYUdBTxtLG0CahYeCgXjou_cLcaUxIxjTVyl/exec';
 
+  // --- バージョン情報（sw.js の CACHE_NAME と揃えること） ---
+  const APP_VERSION = 'v23';
+  const APP_BUILD = '2026-11-03';
+
   // 登録済みドライバー（名前と車両番号の組み合わせ）
   const ALLOWED_DRIVERS = [
     { name: '橋本且弥', vehicle: '6240' },
     { name: '清松竜也', vehicle: '6554' },
     { name: '森下富弘', vehicle: '7956' },
     { name: '山中伸一', vehicle: '6944' },
-    { name: '清松賢弥', vehicle: '7735' }
+    { name: '清松賢弥', vehicle: '7735' },
+    { name: '眞野克士', vehicle: '8538' }
   ];
 
   // --- 状態管理 ---
@@ -42,6 +47,51 @@ if ('serviceWorker' in navigator) {
     updateMonthlyList();
     updateDisplayInfo();
     bindEvents();
+    renderVersionInfo();
+  }
+
+  // --- バージョン情報の表示 ---
+  function renderVersionInfo() {
+    const appEl = document.getElementById('app-version');
+    const swEl = document.getElementById('sw-version');
+    const buildEl = document.getElementById('app-build');
+    const statusEl = document.getElementById('version-status');
+    if (!appEl || !swEl || !buildEl || !statusEl) return;
+
+    appEl.textContent = APP_VERSION;
+    buildEl.textContent = APP_BUILD;
+
+    function setStatus(text, cls) {
+      statusEl.textContent = text;
+      statusEl.className = 'version-status' + (cls ? ' ' + cls : '');
+    }
+
+    if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) {
+      swEl.textContent = '未登録';
+      setStatus('Service Worker が動作していません。ブラウザで直接表示している場合はこの表示で正常です。', 'warn');
+      return;
+    }
+
+    let answered = false;
+    const channel = new MessageChannel();
+    channel.port1.onmessage = function (e) {
+      answered = true;
+      const swVer = (e.data && e.data.version) || '不明';
+      swEl.textContent = swVer;
+      const suffix = swVer.slice(swVer.lastIndexOf('-') + 1);
+      if (suffix === APP_VERSION) {
+        setStatus('最新の状態です。', 'ok');
+      } else {
+        setStatus('古いキャッシュが残っています。アプリを完全に終了して開き直してください。', 'warn');
+      }
+    };
+    navigator.serviceWorker.controller.postMessage({ type: 'GET_VERSION' }, [channel.port2]);
+
+    setTimeout(function () {
+      if (answered) return;
+      swEl.textContent = '応答なし';
+      setStatus('古いキャッシュが残っています。アプリを完全に終了して開き直してください。', 'warn');
+    }, 2000);
   }
 
   // --- 日付初期化（今日の日付をデフォルト） ---
