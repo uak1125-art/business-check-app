@@ -14,8 +14,8 @@ if ('serviceWorker' in navigator) {
   const GAS_URL = 'https://script.google.com/macros/s/AKfycbzcj4L17kL61TuzqWZzN89O8vt7syLVTYUdBTxtLG0CahYeCgXjou_cLcaUxIxjTVyl/exec';
 
   // --- バージョン情報（sw.js の CACHE_NAME と揃えること） ---
-  const APP_VERSION = 'v23';
-  const APP_BUILD = '2026-11-03';
+  const APP_VERSION = 'v24';
+  const APP_BUILD = '2026-11-30';
 
   // 登録済みドライバー（名前と車両番号の組み合わせ）
   const ALLOWED_DRIVERS = [
@@ -428,14 +428,14 @@ if ('serviceWorker' in navigator) {
     return true;
   }
 
-  // --- 乗務前のみ保存（ローカルのみ） ---
+  // --- 業務前のみ保存（ローカルのみ） ---
   function saveBeforeOnly() {
     if (!checkSettingsRequired()) return;
     const key = recordKey(state.year, state.month, state.day);
     const existing = state.records[key] || {};
     const form = getFormData();
 
-    // 乗務前フィールドだけ更新、乗務後は既存データを維持
+    // 業務前フィールドだけ更新、業務後は既存データを維持
     existing.beforeTime = form.beforeTime;
     existing.beforeDistance = form.beforeDistance;
     existing.deliveryArea = form.deliveryArea;
@@ -451,17 +451,17 @@ if ('serviceWorker' in navigator) {
     sendToGAS(existing);
     renderDayGrid();
     updateMonthlyList();
-    showToast(state.day + '日の乗務前を保存しました');
+    showToast(state.day + '日の業務前を保存しました');
   }
 
-  // --- 乗務後のみ保存 ---
+  // --- 業務後のみ保存 ---
   function saveAfterOnly() {
     if (!checkSettingsRequired()) return;
     const key = recordKey(state.year, state.month, state.day);
     const existing = state.records[key] || {};
     const form = getFormData();
 
-    // 乗務後フィールドだけ更新、乗務前は既存データを維持
+    // 業務後フィールドだけ更新、業務前は既存データを維持
     existing.afterTime = form.afterTime;
     existing.afterDistance = form.afterDistance;
     existing.afterAlcohol = form.afterAlcohol;
@@ -476,7 +476,7 @@ if ('serviceWorker' in navigator) {
     sendToGAS(existing);
     renderDayGrid();
     updateMonthlyList();
-    showToast(state.day + '日の乗務後を保存しました');
+    showToast(state.day + '日の業務後を保存しました');
   }
 
   // --- 入力値バリデーション ---
@@ -495,7 +495,7 @@ if ('serviceWorker' in navigator) {
       return '配達エリアは30文字以内で入力してください';
     }
     if ((data.beforeNote && data.beforeNote.length > 50) || (data.afterNote && data.afterNote.length > 50)) {
-      return '備考は50文字以内で入力してください';
+      return '備考・その他必要な指示事項は50文字以内で入力してください';
     }
     if ((data.beforeInspector && data.beforeInspector.length > 20) || (data.afterInspector && data.afterInspector.length > 20)) {
       return '点呼執行者名は20文字以内で入力してください';
@@ -672,8 +672,8 @@ if ('serviceWorker' in navigator) {
       + '<thead>'
       + '<tr>'
       + '<th rowspan="2">日</th><th rowspan="2">曜</th>'
-      + '<th colspan="9" class="grp-before">乗務前 自主点呼</th>'
-      + '<th colspan="9" class="grp-after">乗務後 自主点呼</th>'
+      + '<th colspan="9" class="grp-before">業務前 点呼</th>'
+      + '<th colspan="9" class="grp-after">業務後 点呼</th>'
       + '</tr>'
       + '<tr>'
       + '<th class="grp-before">時間</th>'
@@ -684,7 +684,7 @@ if ('serviceWorker' in navigator) {
       + '<th class="grp-before">疾病・<br>疲労等</th>'
       + '<th class="grp-before">日常<br>点検</th>'
       + '<th class="grp-before">点呼<br>執行者</th>'
-      + '<th class="grp-before">備考</th>'
+      + '<th class="grp-before">備考・その他<br>必要な指示事項</th>'
       + '<th class="grp-after">時間</th>'
       + '<th class="grp-after">修了走行<br>距離(km)</th>'
       + '<th class="grp-after">1日の<br>走行距離</th>'
@@ -693,7 +693,7 @@ if ('serviceWorker' in navigator) {
       + '<th class="grp-after">疾病・<br>疲労等</th>'
       + '<th class="grp-after">車両の<br>異常</th>'
       + '<th class="grp-after">点呼<br>執行者</th>'
-      + '<th class="grp-after">備考</th>'
+      + '<th class="grp-after">備考・その他<br>必要な指示事項</th>'
       + '</tr>'
       + '</thead>'
       + '<tbody>'
@@ -811,10 +811,10 @@ if ('serviceWorker' in navigator) {
     document.getElementById('before-distance').addEventListener('input', updateDailyDistance);
     document.getElementById('after-distance').addEventListener('input', updateDailyDistance);
 
-    // 乗務前保存
+    // 業務前保存
     document.getElementById('save-before-btn').addEventListener('click', saveBeforeOnly);
 
-    // 乗務後保存
+    // 業務後保存
     document.getElementById('save-after-btn').addEventListener('click', saveAfterOnly);
 
     // 日を保存（最終）

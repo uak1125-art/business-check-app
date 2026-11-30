@@ -285,6 +285,28 @@ body {
   transition: border-color 0.2s;
 }
 
+/* iPhone・iPadでは時間欄の余白が幅に上乗せされ、右にはみ出す。
+   標準の見た目を外して、ほかの入力欄と同じ幅にする。
+   @supports の条件に合うのは iPhone・iPad だけ（Android には影響しない）
+   参考: https://bugs.webkit.org/show_bug.cgi?id=301648 */
+@supports (-webkit-touch-callout: none) {
+  .form-group input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    text-align: left;
+  }
+
+  /* 未入力のときに欄の高さがつぶれるのを防ぐ */
+  .form-group input[type="time"]::-webkit-date-and-time-value {
+    margin: 0;
+    min-height: 1.2em;
+    text-align: left;
+  }
+}
+
 .form-group input:focus {
   outline: none;
   border-color: var(--primary);
