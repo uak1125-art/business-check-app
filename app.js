@@ -14,7 +14,7 @@ if ('serviceWorker' in navigator) {
   const GAS_URL = 'https://script.google.com/macros/s/AKfycbzcj4L17kL61TuzqWZzN89O8vt7syLVTYUdBTxtLG0CahYeCgXjou_cLcaUxIxjTVyl/exec';
 
   // --- バージョン情報（sw.js の CACHE_NAME と揃えること） ---
-  const APP_VERSION = 'v25';
+  const APP_VERSION = 'v26';
   const APP_BUILD = '2026-12-02';
 
   // 「配達エリア」を「業務開始地点」に切り替える月（令和8年12月）。gas/Code.gs と揃えること
@@ -805,7 +805,10 @@ if ('serviceWorker' in navigator) {
       + '</body></html>';
 
     // sessionStorageに保存してプレビューページに遷移
+    // ファイル名は、iPhoneのホーム画面アプリでPDFを保存・共有するときに使う（print-pdf.js）
     sessionStorage.setItem('printHtml', html);
+    sessionStorage.setItem('printFileName',
+      '点呼記録簿_R' + state.year + '年' + state.month + '月' + (name ? '_' + name : '') + '.pdf');
     location.href = './print.html';
   }
 

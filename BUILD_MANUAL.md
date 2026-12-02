@@ -72,6 +72,7 @@ business-check-app/
 ├── sw.js               # Service Worker（オフライン対応）
 ├── manifest.json       # PWAマニフェスト
 ├── print.html          # 印刷プレビューページ
+├── print-pdf.js        # iPhone・iPadのホーム画面アプリ用のPDF作成と共有
 ├── guide.html          # 使い方ガイド（ユーザー向け）
 ├── CNAME               # カスタムドメイン設定
 ├── icons/
@@ -194,6 +195,16 @@ function setToggleValue(fieldName, value) {
 4. `print.html` が sessionStorage から HTML を取得して表示
 5. ユーザーが「印刷 / PDF保存」ボタンを押すと `window.print()` が実行される
 
+**iPhone・iPadのホーム画面アプリだけ別の方法（`print-pdf.js`、v26〜）:**
+- iOS 27のホーム画面アプリでは、`window.print()` を呼んでも何も起きない（WebKit 327504・325259・328090）。Safariのタブでは印刷できる
+- `navigator.standalone === true` のときだけ、印刷画面を開いた時点で帳票を端末の中でPDFにし、ボタンを「PDFを保存・印刷」に変える。押すと `navigator.share` でPDFを渡し、共有画面から「プリント」「"ファイル"に保存」を選ぶ
+- 共有はタップの直後に呼ぶ必要があるので、PDFは先に作っておく
+- PDFは、帳票を印刷と同じ幅（1077px）で並べ直し、`<canvas>` に描いたJPEGを貼ったもの。外部のライブラリは使っていない。文字は検索・コピーできない
+- 1ページに入らないときは行の途中で切らずに次のページへ送り、2ページ目からは題名と見出しを付ける
+- 共有できない・失敗したときは、画面上部に案内を出す（共有画面を閉じただけのときは出さない）
+- Android・パソコン・Safariは、今までどおり `window.print()`
+- PDFのファイル名は `exportPDF()` が `sessionStorage` の `printFileName` に入れる
+
 **なぜ sessionStorage + 別ページ方式か:**
 - `window.print()` はページ全体を印刷するため、アプリUIを隠す必要がある
 - Blob URL方式は Android PWA で動作しない
@@ -250,7 +261,7 @@ var ALLOWED_DRIVERS = [
 var CACHE_NAME = 'mkt-check-v20';  // ★バージョンを変えるとキャッシュが更新される
 var URLS_TO_CACHE = [
   './', './index.html', './style.css', './app.js',
-  './guide.html', './print.html',
+  './guide.html', './print.html', './print-pdf.js',
   './manifest.json', './icons/icon-192.png', './icons/icon-512.png'
 ];
 ```

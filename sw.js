@@ -1,5 +1,5 @@
 // Service Worker — 業務記録・点呼記録簿 PWA
-var CACHE_NAME = 'mkt-check-v25';
+var CACHE_NAME = 'mkt-check-v26';
 var URLS_TO_CACHE = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ var URLS_TO_CACHE = [
   './app.js',
   './guide.html',
   './print.html',
+  './print-pdf.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png'

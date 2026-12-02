@@ -11,7 +11,12 @@
 .toolbar button { padding: 14px 20px; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; }
 #btn-back { background: white; color: #1a73e8; min-width: 80px; }
 #btn-print { background: rgba(255,255,255,0.25); color: white; flex: 1; }
+#btn-print:disabled { opacity: 0.6; }
 #content { padding-top: 60px; }
+/* iPhoneのホーム画面アプリで、PDFを作れなかったときなどの案内 */
+/* 表が広くページが画面より広くなるので、幅は画面に収まる大きさで止める */
+#pdf-note { display: none; position: fixed; top: 76px; left: 12px; max-width: 340px; box-sizing: border-box; z-index: 9999; padding: 12px; border-radius: 8px; background: #fde8e7; color: #a50e0e; font-size: 14px; line-height: 1.5; }
+@media print { #pdf-note { display: none !important; } }
 </style>
 </head>
 <body>
@@ -19,15 +24,14 @@
   <button id="btn-back">&larr; 戻る</button>
   <button id="btn-print">印刷 / PDF保存</button>
 </div>
+<div id="pdf-note"></div>
 <div id="content">
   <p style="text-align:center;margin-top:80px;">読み込み中...</p>
 </div>
+<script src="print-pdf.js"></script>
 <script>
 document.getElementById('btn-back').addEventListener('click', function() {
   location.href = './';
-});
-document.getElementById('btn-print').addEventListener('click', function() {
-  window.print();
 });
 
 var html = sessionStorage.getItem('printHtml');
@@ -46,6 +50,19 @@ if (!html) {
   if (bodyMatch && bodyMatch[1]) {
     document.getElementById('content').innerHTML = bodyMatch[1];
   }
+}
+
+// 印刷ボタン。iPhone・iPadのホーム画面アプリだけ「PDFを保存・印刷」（print-pdf.js）に切り替える
+var printBtn = document.getElementById('btn-print');
+var usePdf = !!(html && window.tenkoPdf) && window.tenkoPdf.setup(
+  printBtn,
+  document.getElementById('content'),
+  sessionStorage.getItem('printFileName') || '点呼記録簿.pdf'
+);
+if (!usePdf) {
+  printBtn.addEventListener('click', function() {
+    window.print();
+  });
 }
 </script>
 </body>
