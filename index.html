@@ -79,7 +79,8 @@
         <input type="number" id="before-distance" inputmode="numeric" placeholder="例: 98000" min="0" max="999999">
       </div>
       <div class="form-group">
-        <label>配達エリア</label>
+        <!-- 令和8年12月から「業務開始地点」（見出しは app.js で切り替え） -->
+        <label id="delivery-area-label">配達エリア</label>
         <input type="text" id="delivery-area" placeholder="例: 久留米市" maxlength="30">
       </div>
       <div class="form-group">
@@ -138,6 +139,10 @@
       <div class="form-group">
         <label>1日の走行距離</label>
         <div class="calc-display" id="daily-distance">— km</div>
+      </div>
+      <div class="form-group">
+        <label>業務終了地点</label>
+        <input type="text" id="end-point" placeholder="例: 久留米市" maxlength="30">
       </div>
       <div class="form-group">
         <label>アルコール検知器の使用</label>
@@ -233,6 +238,14 @@
       <div class="form-group">
         <label>デフォルト点呼執行者</label>
         <input type="text" id="setting-inspector" placeholder="点呼執行者名（任意）" maxlength="20">
+      </div>
+      <div class="form-group">
+        <label>デフォルト業務開始地点（令和8年12月分から）</label>
+        <input type="text" id="setting-start-point" placeholder="業務開始地点（任意）" maxlength="30">
+      </div>
+      <div class="form-group">
+        <label>デフォルト業務終了地点</label>
+        <input type="text" id="setting-end-point" placeholder="業務終了地点（任意）" maxlength="30">
       </div>
       <input type="hidden" id="setting-gas-url">
       <button id="save-settings-btn" class="primary-btn">設定を保存</button>

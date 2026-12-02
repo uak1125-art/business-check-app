@@ -14,8 +14,25 @@ if ('serviceWorker' in navigator) {
   const GAS_URL = 'https://script.google.com/macros/s/AKfycbzcj4L17kL61TuzqWZzN89O8vt7syLVTYUdBTxtLG0CahYeCgXjou_cLcaUxIxjTVyl/exec';
 
   // --- バージョン情報（sw.js の CACHE_NAME と揃えること） ---
-  const APP_VERSION = 'v24';
-  const APP_BUILD = '2026-11-30';
+  const APP_VERSION = 'v25';
+  const APP_BUILD = '2026-12-02';
+
+  // 「配達エリア」を「業務開始地点」に切り替える月（令和8年12月）。gas/Code.gs と揃えること
+  // 変えるのは見出しだけ。保存する項目名は deliveryArea のまま
+  const START_POINT_FROM = { year: 8, month: 12 };
+
+  // 業務前・業務後それぞれの項目（どれか1つでも値があれば、その側は保存済みとみなす）
+  const BEFORE_FIELDS = [
+    'beforeTime', 'beforeDistance', 'deliveryArea', 'beforeAlcohol', 'beforeDrinking',
+    'beforeHealth', 'beforeInspection', 'beforeInspector', 'beforeNote'
+  ];
+  const AFTER_FIELDS = [
+    'afterTime', 'afterDistance', 'endPoint', 'afterAlcohol', 'afterDrinking',
+    'afterHealth', 'afterVehicle', 'afterInspector', 'afterNote'
+  ];
+
+  // 時間欄（input type="time"）で扱える形
+  const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
   // 登録済みドライバー（名前と車両番号の組み合わせ）
   const ALLOWED_DRIVERS = [
@@ -33,7 +50,7 @@ if ('serviceWorker' in navigator) {
     month: 4,
     day: 1,
     records: {},   // { "7-4-1": { ...record }, ... }
-    settings: { name: '', vehicle: '', inspector: '' }
+    settings: { name: '', vehicle: '', inspector: '', startPoint: '', endPoint: '' }
   };
 
   // --- 初期化 ---
@@ -127,6 +144,16 @@ if ('serviceWorker' in navigator) {
     return new Date(westernYear, month, 0).getDate();
   }
 
+  // --- 業務開始地点に切り替わった月か ---
+  function isStartPointMonth(year, month) {
+    return year > START_POINT_FROM.year ||
+      (year === START_POINT_FROM.year && month >= START_POINT_FROM.month);
+  }
+
+  function areaLabel() {
+    return isStartPointMonth(state.year, state.month) ? '業務開始地点' : '配達エリア';
+  }
+
   // --- レコードキー ---
   function recordKey(y, m, d) {
     return y + '-' + m + '-' + d;
@@ -149,11 +176,17 @@ if ('serviceWorker' in navigator) {
       const data = localStorage.getItem(SETTINGS_KEY);
       if (data) state.settings = JSON.parse(data);
     } catch (e) { /* ignore */ }
-    // フォームに反映
+    showSettings();
+    document.getElementById('setting-gas-url').value = '';
+  }
+
+  // 設定をフォームに反映
+  function showSettings() {
     document.getElementById('setting-name').value = state.settings.name || '';
     document.getElementById('setting-vehicle').value = state.settings.vehicle || '';
     document.getElementById('setting-inspector').value = state.settings.inspector || '';
-    document.getElementById('setting-gas-url').value = '';
+    document.getElementById('setting-start-point').value = state.settings.startPoint || '';
+    document.getElementById('setting-end-point').value = state.settings.endPoint || '';
   }
 
   function saveSettings() {
@@ -178,8 +211,11 @@ if ('serviceWorker' in navigator) {
     state.settings.name = name;
     state.settings.vehicle = vehicle;
     state.settings.inspector = document.getElementById('setting-inspector').value.trim();
+    state.settings.startPoint = document.getElementById('setting-start-point').value.trim();
+    state.settings.endPoint = document.getElementById('setting-end-point').value.trim();
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
     updateDisplayInfo();
+    applyDefaults(); // 表示中の日の空欄にも、すぐ反映する
     showToast('設定を保存しました');
   }
 
@@ -296,6 +332,7 @@ if ('serviceWorker' in navigator) {
       beforeNote: document.getElementById('before-note').value,
       afterTime: document.getElementById('after-time').value,
       afterDistance: document.getElementById('after-distance').value,
+      endPoint: document.getElementById('end-point').value,
       afterAlcohol: getToggleValue('after-alcohol'),
       afterDrinking: getToggleValue('after-drinking'),
       afterHealth: getToggleValue('after-health'),
@@ -310,6 +347,8 @@ if ('serviceWorker' in navigator) {
     const key = recordKey(state.year, state.month, state.day);
     const rec = state.records[key];
 
+    document.getElementById('delivery-area-label').textContent = areaLabel();
+
     if (rec) {
       document.getElementById('before-time').value = rec.beforeTime || '';
       document.getElementById('before-distance').value = rec.beforeDistance || '';
@@ -322,6 +361,7 @@ if ('serviceWorker' in navigator) {
       document.getElementById('before-note').value = rec.beforeNote || '';
       document.getElementById('after-time').value = rec.afterTime || '';
       document.getElementById('after-distance').value = rec.afterDistance || '';
+      document.getElementById('end-point').value = rec.endPoint || '';
       setToggleValue('after-alcohol', rec.afterAlcohol || '有');
       setToggleValue('after-drinking', rec.afterDrinking || '無');
       setToggleValue('after-health', rec.afterHealth || '良好');
@@ -337,21 +377,49 @@ if ('serviceWorker' in navigator) {
       setToggleValue('before-drinking', '無');
       setToggleValue('before-health', '良好');
       setToggleValue('before-inspection', '異常無');
-      document.getElementById('before-inspector').value = state.settings.inspector || '';
+      document.getElementById('before-inspector').value = '';
       document.getElementById('before-note').value = '';
       document.getElementById('after-time').value = '';
       document.getElementById('after-distance').value = '';
+      document.getElementById('end-point').value = '';
       setToggleValue('after-alcohol', '有');
       setToggleValue('after-drinking', '無');
       setToggleValue('after-health', '良好');
       setToggleValue('after-vehicle', '異常無');
-      document.getElementById('after-inspector').value = state.settings.inspector || '';
+      document.getElementById('after-inspector').value = '';
       document.getElementById('after-note').value = '';
 
       // 前日の修了走行距離を引き継ぎ
       autoFillPrevDistance();
     }
+    applyDefaults();
     updateDailyDistance();
+  }
+
+  // --- 設定タブの初期値を入れる ---
+  // 入れるのは、まだ保存していない側（業務前・業務後）の空欄だけ。
+  // 保存済みの側には入れない（過去の記録を開いて保存し直しても、初期値が混ざらないように）
+  function applyDefaults() {
+    const rec = state.records[recordKey(state.year, state.month, state.day)];
+
+    function isUnsaved(fields) {
+      return !rec || !fields.some(function (f) { return rec[f]; });
+    }
+    function fill(id, value) {
+      const el = document.getElementById(id);
+      if (!el.value) el.value = value || '';
+    }
+
+    if (isUnsaved(BEFORE_FIELDS)) {
+      fill('before-inspector', state.settings.inspector);
+      if (isStartPointMonth(state.year, state.month)) {
+        fill('delivery-area', state.settings.startPoint);
+      }
+    }
+    if (isUnsaved(AFTER_FIELDS)) {
+      fill('after-inspector', state.settings.inspector);
+      fill('end-point', state.settings.endPoint);
+    }
   }
 
   // --- 前日の修了走行距離を自動引き継ぎ ---
@@ -401,6 +469,7 @@ if ('serviceWorker' in navigator) {
       beforeNote: formData.beforeNote,
       afterTime: formData.afterTime,
       afterDistance: formData.afterDistance,
+      endPoint: formData.endPoint, // 未設定（undefined）なら送られず、シートの値が残る
       afterAlcohol: formData.afterAlcohol,
       afterDrinking: formData.afterDrinking,
       afterHealth: formData.afterHealth,
@@ -464,6 +533,7 @@ if ('serviceWorker' in navigator) {
     // 業務後フィールドだけ更新、業務前は既存データを維持
     existing.afterTime = form.afterTime;
     existing.afterDistance = form.afterDistance;
+    existing.endPoint = form.endPoint;
     existing.afterAlcohol = form.afterAlcohol;
     existing.afterDrinking = form.afterDrinking;
     existing.afterHealth = form.afterHealth;
@@ -492,7 +562,10 @@ if ('serviceWorker' in navigator) {
     }
     // テキスト欄: 文字数制限
     if (data.deliveryArea && data.deliveryArea.length > 30) {
-      return '配達エリアは30文字以内で入力してください';
+      return areaLabel() + 'は30文字以内で入力してください';
+    }
+    if (data.endPoint && data.endPoint.length > 30) {
+      return '業務終了地点は30文字以内で入力してください';
     }
     if ((data.beforeNote && data.beforeNote.length > 50) || (data.afterNote && data.afterNote.length > 50)) {
       return '備考・その他必要な指示事項は50文字以内で入力してください';
@@ -534,6 +607,20 @@ if ('serviceWorker' in navigator) {
     renderDayGrid();
     updateMonthlyList();
     showToast(state.day + '日のデータを保存しました');
+  }
+
+  // --- サーバーの記録を端末の記録に重ねる ---
+  // サーバーから届いた項目だけを更新し、それ以外は端末の値を残す。
+  // 読み取れない時刻は取り込まない（端末に正しい時刻があれば、それを残す）
+  function mergeServerRecord(local, server) {
+    const record = Object.assign({}, local, server);
+    let badTime = false;
+    ['beforeTime', 'afterTime'].forEach(function (field) {
+      if (!server[field] || TIME_PATTERN.test(server[field])) return;
+      badTime = true;
+      record[field] = local && TIME_PATTERN.test(local[field]) ? local[field] : '';
+    });
+    return { record: record, badTime: badTime };
   }
 
   // --- 月次一覧 ---
@@ -578,6 +665,15 @@ if ('serviceWorker' in navigator) {
     var daysInMonth = getDaysInMonth(state.year, state.month);
     var name = state.settings.name || '';
     var vehicle = state.settings.vehicle || '';
+    var startPointMonth = isStartPointMonth(state.year, state.month);
+
+    // 業務終了地点の列は、令和8年12月以降か、入力がある月だけ出す
+    // （欄がなかった過去の月を出し直したときに、空の列が増えないように）
+    var showEndPoint = startPointMonth;
+    for (var i = 1; i <= daysInMonth; i++) {
+      var monthRec = state.records[recordKey(state.year, state.month, i)];
+      if (monthRec && monthRec.endPoint) showEndPoint = true;
+    }
 
     // 記入例行
     var exampleRow = '<tr>'
@@ -585,6 +681,7 @@ if ('serviceWorker' in navigator) {
       + '<td class="before-cell">8:30</td><td class="before-cell">98,000</td><td class="before-cell">久留米市</td>'
       + '<td class="before-cell">有</td><td class="before-cell">無</td><td class="before-cell">良好</td><td class="before-cell">異常無</td><td class="before-cell">印</td><td class="before-cell"></td>'
       + '<td class="after-cell">20:30</td><td class="after-cell">98,060</td><td class="after-cell">60</td>'
+      + (showEndPoint ? '<td class="after-cell">久留米市</td>' : '')
       + '<td class="after-cell">有</td><td class="after-cell">無</td><td class="after-cell">良好</td><td class="after-cell">異常無</td><td class="after-cell">印</td><td class="after-cell">オイル交換</td>'
       + '</tr>';
 
@@ -617,6 +714,7 @@ if ('serviceWorker' in navigator) {
           + '<td class="after-cell">' + (rec.afterTime || '') + '</td>'
           + '<td class="after-cell">' + (rec.afterDistance ? Number(rec.afterDistance).toLocaleString() : '') + '</td>'
           + '<td class="after-cell">' + daily + '</td>'
+          + (showEndPoint ? '<td class="after-cell">' + (rec.endPoint || '') + '</td>' : '')
           + '<td class="after-cell">' + (rec.afterAlcohol || '') + '</td>'
           + '<td class="after-cell">' + (rec.afterDrinking || '') + '</td>'
           + '<td class="after-cell">' + (rec.afterHealth || '') + '</td>'
@@ -630,6 +728,7 @@ if ('serviceWorker' in navigator) {
           + '<td' + dayStyle + '>' + wdName + '</td>'
           + '<td class="before-cell"></td><td class="before-cell"></td><td class="before-cell"></td><td class="before-cell"></td><td class="before-cell"></td><td class="before-cell"></td><td class="before-cell"></td><td class="before-cell"></td><td class="before-cell"></td>'
           + '<td class="after-cell"></td><td class="after-cell"></td><td class="after-cell"></td><td class="after-cell"></td><td class="after-cell"></td><td class="after-cell"></td><td class="after-cell"></td><td class="after-cell"></td><td class="after-cell"></td>'
+          + (showEndPoint ? '<td class="after-cell"></td>' : '')
           + '</tr>';
       }
     }
@@ -652,7 +751,8 @@ if ('serviceWorker' in navigator) {
       + 'td.after-cell { background: #fde8d0; }'
       + 'col.day { width: 18px; } col.wd { width: 14px; }'
       + 'col.time { width: 30px; } col.dist { width: 38px; }'
-      + 'col.area { width: 46px; } col.yn { width: 16px; }'
+      // 地点の初期値が30文字でも、1か月がA4・1ページに収まる幅（終了地点の列がない月は従来どおり）
+      + 'col.area { width: ' + (showEndPoint ? 68 : 46) + 'px; } col.yn { width: 16px; }'
       + 'col.status { width: 26px; } col.person { width: 24px; }'
       + 'col.note { width: 38px; } col.daily { width: 26px; }'
       + '</style></head><body>'
@@ -667,18 +767,19 @@ if ('serviceWorker' in navigator) {
       + '<col class="time"><col class="dist"><col class="area">'
       + '<col class="yn"><col class="yn"><col class="status"><col class="status"><col class="person"><col class="note">'
       + '<col class="time"><col class="dist"><col class="daily">'
+      + (showEndPoint ? '<col class="area">' : '')
       + '<col class="yn"><col class="yn"><col class="status"><col class="status"><col class="person"><col class="note">'
       + '</colgroup>'
       + '<thead>'
       + '<tr>'
       + '<th rowspan="2">日</th><th rowspan="2">曜</th>'
       + '<th colspan="9" class="grp-before">業務前 点呼</th>'
-      + '<th colspan="9" class="grp-after">業務後 点呼</th>'
+      + '<th colspan="' + (showEndPoint ? 10 : 9) + '" class="grp-after">業務後 点呼</th>'
       + '</tr>'
       + '<tr>'
       + '<th class="grp-before">時間</th>'
       + '<th class="grp-before">開始走行<br>距離(km)</th>'
-      + '<th class="grp-before">配達<br>エリア</th>'
+      + '<th class="grp-before">' + (startPointMonth ? '業務開始<br>地点' : '配達<br>エリア') + '</th>'
       + '<th class="grp-before">アルコール<br>検知器</th>'
       + '<th class="grp-before">酒気<br>帯び</th>'
       + '<th class="grp-before">疾病・<br>疲労等</th>'
@@ -688,6 +789,7 @@ if ('serviceWorker' in navigator) {
       + '<th class="grp-after">時間</th>'
       + '<th class="grp-after">修了走行<br>距離(km)</th>'
       + '<th class="grp-after">1日の<br>走行距離</th>'
+      + (showEndPoint ? '<th class="grp-after">業務終了<br>地点</th>' : '')
       + '<th class="grp-after">アルコール<br>検知器</th>'
       + '<th class="grp-after">酒気<br>帯び</th>'
       + '<th class="grp-after">疾病・<br>疲労等</th>'
@@ -855,10 +957,9 @@ if ('serviceWorker' in navigator) {
           var data = JSON.parse(ev.target.result);
           if (data.records) state.records = data.records;
           if (data.settings) {
-            state.settings = data.settings;
-            document.getElementById('setting-name').value = state.settings.name || '';
-            document.getElementById('setting-vehicle').value = state.settings.vehicle || '';
-            document.getElementById('setting-inspector').value = state.settings.inspector || '';
+            // 古いバックアップにない設定（開始・終了地点の初期値）は、今の値を残す
+            state.settings = Object.assign({}, state.settings, data.settings);
+            showSettings();
           }
           saveRecords();
           localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
@@ -903,8 +1004,11 @@ if ('serviceWorker' in navigator) {
           }
           var records = data.records || {};
           var count = 0;
+          var badTimeDays = [];
           for (var key in records) {
-            state.records[key] = records[key];
+            var result = mergeServerRecord(state.records[key], records[key]);
+            state.records[key] = result.record;
+            if (result.badTime) badTimeDays.push(key.split('-')[2]);
             count++;
           }
           if (count === 0) {
@@ -916,6 +1020,10 @@ if ('serviceWorker' in navigator) {
           loadDayForm();
           updateMonthlyList();
           showToast('令和' + year + '年' + month + '月のデータを' + count + '件復元しました');
+          if (badTimeDays.length > 0) {
+            alert('時刻を読み取れない日がありました（' + badTimeDays.join('、') + '日）。\n'
+              + 'その日は保存ボタンを押さずに、管理者に連絡してください。');
+          }
         })
         .catch(function (err) {
           console.error('サーバー復元エラー:', err);
